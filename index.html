@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Set Operations Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  /* ---------- Design tokens ---------- */
+  :root {
+    --bg: #f4f6fa; --surface: #ffffff; --text: #14171f; --muted: #596073; --border: #d9dee8;
+    --a: #2457d6; --a-soft: #e3ebff;
+    --b: #c8265a; --b-soft: #fde4ec;
+    --ab: #6d3fc4; --ab-soft: #eee5fd;
+    --font-ui: "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-data: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    color-scheme: light;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e1117; --surface: #171b24; --text: #eceff6; --muted: #9aa3b5; --border: #2a3040;
+      --a: #7ea2ff; --a-soft: #1d2a4d; --b: #ff8aa9; --b-soft: #4a1e2e; --ab: #b79bff; --ab-soft: #33265a;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e1117; --surface: #171b24; --text: #eceff6; --muted: #9aa3b5; --border: #2a3040;
+    --a: #7ea2ff; --a-soft: #1d2a4d; --b: #ff8aa9; --b-soft: #4a1e2e; --ab: #b79bff; --ab-soft: #33265a;
+    color-scheme: dark;
+  }
+
+  /* ---------- Base ---------- */
+  *, *::before, *::after { box-sizing: inherit; }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 400 1rem/1.55 var(--font-ui); }
+  .app { max-width: 64rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+  h1 { margin: 0 0 .35rem; font-size: clamp(1.9rem, 5vw, 2.8rem); line-height: 1.1; letter-spacing: -.02em; }
+  h3 { margin: 0; font-size: 1rem; }
+  .intro p { margin: 0; max-width: 52ch; color: var(--muted); }
+
+  /* ---------- Layout ---------- */
+  .workspace { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin: 2rem 0; align-items: start; }
+  .inputs { display: grid; gap: 1rem; }
+  .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; }
+  @media (max-width: 760px) { .workspace { grid-template-columns: 1fr; } }
+
+  /* ---------- Inputs ---------- */
+  .field label { display: block; margin-bottom: .35rem; font-weight: 600; }
+  .field.a label { color: var(--a); }
+  .field.b label { color: var(--b); }
+  .field input {
+    width: 100%; padding: .7rem .85rem; border: 1.5px solid var(--border); border-radius: .6rem;
+    background: var(--surface); color: var(--text); font: 500 1rem var(--font-data);
+  }
+  .field.a input { border-color: var(--a); }
+  .field.b input { border-color: var(--b); }
+  .hint { margin: .35rem 0 0; min-height: 1.5em; color: var(--muted); font: 500 .85rem var(--font-data); overflow-wrap: anywhere; }
+  .actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+  button {
+    padding: .55rem .95rem; border: 1.5px solid var(--border); border-radius: .6rem;
+    background: var(--surface); color: var(--text); font: 600 .9rem var(--font-ui); cursor: pointer;
+  }
+  button:hover { border-color: var(--muted); }
+  :focus-visible { outline: 3px solid var(--ab); outline-offset: 2px; }
+
+  /* ---------- Venn ---------- */
+  .venn { margin: 0; padding: 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: .9rem; }
+  .venn svg { display: block; width: 100%; height: auto; }
+  .venn text { fill: var(--text); font: 700 22px var(--font-data); text-anchor: middle; }
+  .venn .tag { font: 600 15px var(--font-ui); }
+  .venn figcaption { margin-top: .5rem; color: var(--muted); font-size: .85rem; }
+
+  /* ---------- Result cards ---------- */
+  .card { padding: 1rem 1.1rem; background: var(--surface); border: 1px solid var(--border); border-radius: .9rem; }
+  .card header { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; margin-bottom: .75rem; }
+  .symbol { color: var(--muted); font: 500 .9rem var(--font-data); }
+  .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; padding: 0; list-style: none; min-height: 2.1rem; }
+  .chip { padding: .2rem .6rem; border: 1px solid; border-radius: .45rem; font: 500 .95rem var(--font-data); }
+  .chip.a  { color: var(--a);  background: var(--a-soft);  border-color: var(--a); }
+  .chip.b  { color: var(--b);  background: var(--b-soft);  border-color: var(--b); }
+  .chip.ab { color: var(--ab); background: var(--ab-soft); border-color: var(--ab); }
+  .chip.empty { color: var(--muted); background: transparent; border-style: dashed; border-color: var(--border); }
+  .size { margin: .75rem 0 0; color: var(--muted); font: 500 .85rem var(--font-data); }
+  .legend { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0 0 .75rem; color: var(--muted); font-size: .9rem; }
+  .legend span::before { content: ""; display: inline-block; width: .7rem; height: .7rem; margin-right: .4rem; border-radius: 50%; background: currentColor; }
+  .legend .a { color: var(--a); } .legend .b { color: var(--b); } .legend .ab { color: var(--ab); }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="intro">
+    <h1>Set operations</h1>
+    <p>Enter the elements of two sets, separated by commas or spaces. Results update as you type.</p>
+  </header>
+
+  <div class="workspace">
+    <section class="inputs" aria-label="Input sets">
+      <div class="field a">
+        <label for="set-a">Set A</label>
+        <input id="set-a" type="text" autocomplete="off" spellcheck="false">
+        <p class="hint" id="hint-a"></p>
+      </div>
+      <div class="field b">
+        <label for="set-b">Set B</label>
+        <input id="set-b" type="text" autocomplete="off" spellcheck="false">
+        <p class="hint" id="hint-b"></p>
+      </div>
+      <div class="actions">
+        <button type="button" id="swap">Swap A and B</button>
+        <button type="button" id="reset">Reset example</button>
+      </div>
+    </section>
+
+    <figure class="venn">
+      <svg viewBox="0 0 320 160" role="img" aria-labelledby="venn-title">
+        <title id="venn-title">Venn diagram of sets A and B</title>
+        <circle cx="120" cy="80" r="64" fill="var(--a)" fill-opacity=".28" stroke="var(--a)" stroke-width="2"/>
+        <circle cx="200" cy="80" r="64" fill="var(--b)" fill-opacity=".28" stroke="var(--b)" stroke-width="2"/>
+        <text class="tag" x="64" y="30">A</text>
+        <text class="tag" x="256" y="30">B</text>
+        <text id="venn-a" x="84" y="88">0</text>
+        <text id="venn-ab" x="160" y="88">0</text>
+        <text id="venn-b" x="236" y="88">0</text>
+      </svg>
+      <figcaption>Elements only in A, in both, and only in B.</figcaption>
+    </figure>
+  </div>
+
+  <div class="legend" aria-hidden="true">
+    <span class="a">In A only</span><span class="ab">In both</span><span class="b">In B only</span>
+  </div>
+  <section class="results" id="results" aria-live="polite" aria-label="Results"></section>
+</main>
+
+<script>
+/* =====================================================================
+   MODEL — pure data and logic. No DOM access, easy to unit test.
+   ===================================================================== */
+const MAX_ELEMENTS = 500;
+
+// Numbers sort numerically and come first; everything else sorts as text.
+// (A bare .sort() compares as strings, so 10 would land before 2.)
+const compare = (a, b) => {
+  const aIsNum = typeof a === "number";
+  const bIsNum = typeof b === "number";
+  if (aIsNum && bIsNum) return a - b;
+  if (aIsNum) return -1;
+  if (bIsNum) return 1;
+  return String(a).localeCompare(String(b));
+};
+
+const unique = (items) => [...new Set(items)];
+
+class SetOperations {
+  constructor(firstSet, secondSet) {
+    this.firstSet = unique(firstSet).sort(compare);
+    this.secondSet = unique(secondSet).sort(compare);
+  }
+
+  getUnion() {
+    return unique([...this.firstSet, ...this.secondSet]).sort(compare);
+  }
+
+  getIntersection() {
+    const inSecond = new Set(this.secondSet);
+    return this.firstSet.filter((item) => inSecond.has(item));
+  }
+
+  getDifference() {            // A − B
+    const inSecond = new Set(this.secondSet);
+    return this.firstSet.filter((item) => !inSecond.has(item));
+  }
+
+  getReverseDifference() {     // B − A
+    const inFirst = new Set(this.firstSet);
+    return this.secondSet.filter((item) => !inFirst.has(item));
+  }
+
+  getSymmetricDifference() {   // (A − B) ∪ (B − A)
+    return unique([...this.getDifference(), ...this.getReverseDifference()]).sort(compare);
+  }
+
+  displaySets() {
+    console.log("First Set:", this.firstSet);
+    console.log("Second Set:", this.secondSet);
+    console.log("Union:", this.getUnion());
+  }
+}
+
+// Turns "2, 3  x;4" into [2, 3, "x", 4].
+const parseSet = (raw) =>
+  raw.split(/[\s,;]+/).filter(Boolean).map((token) =>
+    /^-?\d+(\.\d+)?$/.test(token) ? Number(token) : token
+  );
+
+const formatSet = (items) => (items.length ? `{${items.join(", ")}}` : "∅");
+
+// Declarative list of operations: adding one here adds one card in the UI.
+const OPERATIONS = [
+  { title: "Union",                symbol: "A ∪ B", compute: (s) => s.getUnion() },
+  { title: "Intersection",         symbol: "A ∩ B", compute: (s) => s.getIntersection() },
+  { title: "A minus B",            symbol: "A − B", compute: (s) => s.getDifference() },
+  { title: "B minus A",            symbol: "B − A", compute: (s) => s.getReverseDifference() },
+  { title: "Symmetric difference", symbol: "A △ B", compute: (s) => s.getSymmetricDifference() },
+];
+
+/* =====================================================================
+   VIEW — renders state to the DOM. Uses textContent only (no innerHTML),
+   so user input can never inject markup.
+   ===================================================================== */
+const el = (tag, className, text) => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+
+const View = {
+  refs: {
+    inputA: document.getElementById("set-a"),
+    inputB: document.getElementById("set-b"),
+    hintA: document.getElementById("hint-a"),
+    hintB: document.getElementById("hint-b"),
+    results: document.getElementById("results"),
+    vennA: document.getElementById("venn-a"),
+    vennAB: document.getElementById("venn-ab"),
+    vennB: document.getElementById("venn-b"),
+  },
+
+  renderHints(sets, truncated) {
+    this.refs.hintA.textContent = `A = ${formatSet(sets.firstSet)}`;
+    this.refs.hintB.textContent = `B = ${formatSet(sets.secondSet)}`;
+    if (truncated) {
+      this.refs.hintB.textContent += `  (only the first ${MAX_ELEMENTS} elements of each set are used)`;
+    }
+  },
+
+  renderVenn(sets) {
+    this.refs.vennA.textContent = sets.getDifference().length;
+    this.refs.vennAB.textContent = sets.getIntersection().length;
+    this.refs.vennB.textContent = sets.getReverseDifference().length;
+  },
+
+  renderResults(sets) {
+    const inA = new Set(sets.firstSet);
+    const inB = new Set(sets.secondSet);
+
+    const cards = OPERATIONS.map((operation) => {
+      const values = operation.compute(sets);
+      const card = el("article", "card");
+
+      const header = el("header");
+      header.append(el("h3", "", operation.title), el("span", "symbol", operation.symbol));
+
+      const list = el("ul", "chips");
+      list.setAttribute("aria-label", `${operation.title}, ${values.length} elements`);
+      if (values.length === 0) {
+        list.append(el("li", "chip empty", "∅ (empty set)"));
+      }
+      values.forEach((value) => {
+        const membership = inA.has(value) && inB.has(value) ? "ab" : inA.has(value) ? "a" : "b";
+        list.append(el("li", `chip ${membership}`, String(value)));
+      });
+
+      const size = el("p", "size", `|${operation.symbol}| = ${values.length}`);
+      card.append(header, list, size);
+      return card;
+    });
+
+    this.refs.results.replaceChildren(...cards);
+  },
+
+  render(sets, truncated) {
+    this.renderHints(sets, truncated);
+    this.renderVenn(sets);
+    this.renderResults(sets);
+  },
+};
+
+/* =====================================================================
+   CONTROLLER — listens for events, asks the Model, tells the View.
+   ===================================================================== */
+const Controller = {
+  defaults: { a: "2, 3, 4, 5, 6", b: "1, 2, 3, 4, 8, 9" },
+
+  init() {
+    const { inputA, inputB } = View.refs;
+    inputA.addEventListener("input", () => this.update());
+    inputB.addEventListener("input", () => this.update());
+    document.getElementById("swap").addEventListener("click", () => this.swap());
+    document.getElementById("reset").addEventListener("click", () => this.reset());
+    this.reset();
+  },
+
+  update() {
+    const first = parseSet(View.refs.inputA.value);
+    const second = parseSet(View.refs.inputB.value);
+    const truncated = first.length > MAX_ELEMENTS || second.length > MAX_ELEMENTS;
+    const sets = new SetOperations(first.slice(0, MAX_ELEMENTS), second.slice(0, MAX_ELEMENTS));
+    View.render(sets, truncated);
+  },
+
+  swap() {
+    const { inputA, inputB } = View.refs;
+    [inputA.value, inputB.value] = [inputB.value, inputA.value];
+    this.update();
+  },
+
+  reset() {
+    View.refs.inputA.value = this.defaults.a;
+    View.refs.inputB.value = this.defaults.b;
+    this.update();
+  },
+};
+
+Controller.init();
+</script>
+</body>
+</html>
